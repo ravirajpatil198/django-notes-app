@@ -26,7 +26,7 @@ pipeline {
     environment {
         COMPOSE_PROJECT_NAME = "notesapp-${BUILD_NUMBER}"
         IMAGE_TAG = "patilraviraj198/django-notes-app:${BUILD_TAG}"
-        PROJECT_DIR = "django-notes-app"
+        PROJECT_DIR = "."
         DB_NAME = 'notesapp'
         DB_USER = 'notesapp'
         DB_HOST = 'db'
