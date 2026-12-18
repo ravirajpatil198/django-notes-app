@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 
 beforeEach(() => {
@@ -11,11 +12,14 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks();
+  delete global.fetch;
 });
 
 test('renders the notes application header', async () => {
   render(<App />);
 
-  expect(await screen.findByRole('heading', { name: /my notes/i })).toBeInTheDocument();
-  expect(global.fetch).toHaveBeenCalledWith('/api/notes/');
+  await waitFor(() => {
+    expect(screen.getByRole('heading', { name: /my notes/i })).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith('/api/notes/');
+  });
 });
