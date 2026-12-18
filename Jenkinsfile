@@ -171,8 +171,7 @@ pipeline {
                         node:18-alpine \
                         sh -eu -c '
                             npm ci --ignore-scripts
-                            test_files="$(find src -type f \( -name "*.test.js" -o -name "*.test.jsx" -o -name "*.spec.js" -o -name "*.spec.jsx" \) -print)"
-                            if [ -z "$test_files" ]; then
+                            if [ ! -f src/App.test.js ]; then
                                 echo "ERROR: No frontend test files found under mynotes/src"
                                 exit 1
                             fi
