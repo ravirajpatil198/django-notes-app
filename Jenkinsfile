@@ -41,7 +41,6 @@ pipeline {
                 sh 'git status --porcelain'
             }
         }
-    }
 
         stage('Verify host') {
             steps {
@@ -91,7 +90,7 @@ pipeline {
 
         stage('Test backend') {
             when {
-                expression { return fileExists('docker-compose.yml') }
+                expression { return fileExists("${env.PROJECT_DIR}/docker-compose.yml") }
             }
             steps {
                 withCredentials([
