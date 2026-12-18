@@ -171,7 +171,13 @@ pipeline {
                         node:18-alpine \
                         sh -eu -c '
                             npm ci --ignore-scripts
-                            CI=true npm test -- --watchAll=false --passWithNoTests
+                            test_files="$(find src -type f \( -name "*.test.js" -o -name "*.test.jsx" -o -name "*.spec.js" -o -name "*.spec.jsx" \) -print)"
+                            if [ -z "$test_files" ]; then
+                                echo "ERROR: No frontend test files found under mynotes/src"
+                                exit 1
+                            fi
+                            CI=true npm test -- --watchAll=false
+                            npm audit --omit=dev --audit-level=high
                             npm run build
                         '
                 '''
