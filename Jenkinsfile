@@ -1,29 +1,17 @@
-@Library('Shared')_
-pipeline{
-    agent { label 'dev-server'}
-    
-    stages{
-        stage("Code clone"){
-            steps{
-                sh "whoami"
-            clone("https://github.com/LondheShubham153/django-notes-app.git","main")
-            }
-        }
-        stage("Code Build"){
-            steps{
-            dockerbuild("notes-app","latest")
-            }
-        }
-        stage("Push to DockerHub"){
-            steps{
-                dockerpush("dockerHubCreds","notes-app","latest")
-            }
-        }
-        stage("Deploy"){
-            steps{
-                deploy()
-            }
-        }
+pipeline {
+    agent any {
         
-    }
-}
+        stages {
+            stage(checkout) {
+                git branch: 'main', url: 'https://github.com/ravirajpatil198/django-notes-app.git'
+            }
+            stage('Build') {
+                steps {
+                    docker compose -d -build 
+                }
+            }         
+         
+         
+         }
+     }  
+ }
