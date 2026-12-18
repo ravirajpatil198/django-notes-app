@@ -61,19 +61,25 @@ pipeline {
 
         stage('Validate configuration') {
             steps {
-                sh '''
-                    set -eu
-                    umask 077
-                    cd "$PROJECT_DIR"
-                    export DB_NAME=notesapp
-                    export DB_USER=notesapp
-                    export DB_PASSWORD="$(openssl rand -hex 32)"
-                    export DB_ROOT_PASSWORD="$(openssl rand -hex 32)"
-                    export DB_HOST=db
-                    export DB_PORT=3306
-                    export DJANGO_SECRET_KEY="$(openssl rand -hex 32)"
-                    docker compose config --quiet
-                '''
+                withCredentials([
+                    string(credentialsId: 'notesapp-db-password', variable: 'DB_PASSWORD'),
+                    string(credentialsId: 'notesapp-db-root-password', variable: 'DB_ROOT_PASSWORD'),
+                    string(credentialsId: 'notesapp-django-secret-key', variable: 'DJANGO_SECRET_KEY')
+                ]) {
+                    sh '''
+                        set +x
+                        umask 077
+                        cd "$PROJECT_DIR"
+                        export DB_PASSWORD
+                        export DB_ROOT_PASSWORD
+                        export DJANGO_SECRET_KEY
+                        export DB_NAME=notesapp
+                        export DB_USER=notesapp
+                        export DB_HOST=db
+                        export DB_PORT=3306
+                        docker compose config --quiet
+                    '''
+                }
             }
         }
 
@@ -99,7 +105,7 @@ pipeline {
                     string(credentialsId: 'notesapp-django-secret-key', variable: 'DJANGO_SECRET_KEY')
                 ]) {
                     sh '''
-                        set -eu
+                        set +x
                         umask 077
                         export DB_PASSWORD
                         export DB_ROOT_PASSWORD
@@ -255,16 +261,15 @@ pipeline {
             sh '''
                 set +e
                 cd "$WORKSPACE"
-                export DB_NAME=notesapp
-                export DB_USER=notesapp
-                export DB_PASSWORD="$(openssl rand -hex 32)"
-                export DB_ROOT_PASSWORD="$(openssl rand -hex 32)"
-                export DB_HOST=db
-                export DB_PORT=3306
-                export DJANGO_SECRET_KEY="$(openssl rand -hex 32)"
-                if command -v docker >/dev/null 2>&1 && [ -f "$PROJECT_DIR/docker-compose.yml" ]; then
-                    cd "$PROJECT_DIR"
-                    docker compose down -v --remove-orphans >/dev/null 2>&1
+                if command -v docker >/dev/null 2>&1; then
+                    container_ids="$(docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" 2>/dev/null)"
+                    if [ -n "$container_ids" ]; then
+                        docker rm -f $container_ids >/dev/null 2>&1
+                    fi
+                    volume_ids="$(docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" 2>/dev/null)"
+                    if [ -n "$volume_ids" ]; then
+                        docker volume rm $volume_ids >/dev/null 2>&1
+                    fi
                 fi
                 if [ -n "${IMAGE_TAG:-}" ]; then
                     docker image rm -f "$IMAGE_TAG" >/dev/null 2>&1
@@ -275,17 +280,11 @@ pipeline {
             sh '''
                 set +e
                 cd "$WORKSPACE"
-                export DB_NAME=notesapp
-                export DB_USER=notesapp
-                export DB_PASSWORD="$(openssl rand -hex 32)"
-                export DB_ROOT_PASSWORD="$(openssl rand -hex 32)"
-                export DB_HOST=db
-                export DB_PORT=3306
-                export DJANGO_SECRET_KEY="$(openssl rand -hex 32)"
-                if [ -f "$PROJECT_DIR/docker-compose.yml" ]; then
-                    cd "$PROJECT_DIR"
-                    docker compose ps
-                    docker compose logs --tail=100
+                if command -v docker >/dev/null 2>&1; then
+                    for container in $(docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"); do
+                        docker ps --all --filter "id=$container" --format 'container {{.Names}} {{.Status}}'
+                        docker logs --tail=100 "$container" 2>&1
+                    done
                 fi
             '''
         }
