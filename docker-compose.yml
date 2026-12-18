@@ -1,13 +1,9 @@
-version: "3.8"
-
 services:
   nginx:
     build: ./nginx
-    image: nginx
-    container_name: "nginx_cont"
     ports:
       - "80:80"
-    restart: always
+    restart: unless-stopped
     depends_on:
       - django_app
     networks:
@@ -16,18 +12,23 @@ services:
   django_app:
     build:
       context: .
-    image: django_app
-    container_name: "django_cont"
-    ports:
-      - "8000:8000"
     command: sh -c "python manage.py migrate --noinput && gunicorn notesapp.wsgi --bind 0.0.0.0:8000"
-    env_file:
-      - ".env"
+    environment:
+      DB_NAME: "${DB_NAME:?Set DB_NAME}"
+      DB_USER: "${DB_USER:?Set DB_USER}"
+      DB_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD}"
+      DB_HOST: "${DB_HOST:-db}"
+      DB_PORT: "${DB_PORT:-3306}"
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}"
+      DEBUG: "${DEBUG:-false}"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-localhost,127.0.0.1}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-}"
     depends_on:
-      - db
-    restart: always
+      db:
+        condition: service_healthy
+    restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/admin || exit 1"]
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/admin/', timeout=3)\""]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -36,15 +37,16 @@ services:
       - notes-app-nw
 
   db:
-    image: mysql
-    container_name: "db_cont"
+    image: mysql:8.0
     environment:
-      - MYSQL_ROOT_PASSWORD=root
-      - MYSQL_DATABASE=test_db
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD}"
+      MYSQL_DATABASE: "${DB_NAME:?Set DB_NAME}"
+      MYSQL_USER: "${DB_USER:?Set DB_USER}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD}"
     volumes:
       - ./data/mysql/db:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u $$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
       interval: 10s
       timeout: 5s
       retries: 5
